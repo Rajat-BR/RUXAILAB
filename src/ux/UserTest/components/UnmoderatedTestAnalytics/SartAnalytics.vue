@@ -11,6 +11,20 @@
         </p>
       </div>
 
+      <v-row v-if="sartTaskOptions.length > 1" class="mb-6">
+        <v-col cols="12" sm="6" md="4">
+          <v-select
+            v-model="selectedTaskId"
+            :items="sartTaskOptions"
+            label="Filter by task"
+            density="compact"
+            variant="outlined"
+            hide-details
+            clearable
+          />
+        </v-col>
+      </v-row>
+
       <!-- Overview Cards -->
       <v-row class="mb-0">
         <!-- Average SA Score -->
@@ -532,6 +546,7 @@ class="dimension-detail pa-4"
 <script setup>
 import { ref, computed, nextTick, watchEffect } from 'vue'
 import { getSARTData, sartDimensions, getSALevel, getSAColor, getDimensionColor } from '@/ux/UserTest/utils/sartData'
+import { getTaskDefinitionsOfType } from '@/ux/UserTest/utils/taskDefinitions'
 import { useStore } from 'vuex'
 import {
   Chart as ChartJS,
@@ -570,6 +585,7 @@ const analytics = ref({
 
 const detailsModal = ref(false)
 const selectedResponse = ref(null)
+const selectedTaskId = ref(null)
 const radarCanvas = ref(null)
 let radarChart = null
 
@@ -585,12 +601,25 @@ const tableHeaders = [
 
 const test = computed(() => store.getters.test?.testStructure || {})
 const testAnswerDocument = computed(() => store.getters.visibleUserAnswers || {});
+const sartTaskOptions = computed(() =>
+  getTaskDefinitionsOfType(test.value.userTasks, 'sart').map(
+    ({ task, index, id }) => ({
+      title: task.taskName || `Task ${index + 1}`,
+      value: id,
+    }),
+  ),
+)
 
 // Get SART responses from test answers
 const sartData = computed(() => Object.values(testAnswerDocument.value || {}).flatMap((item, index) => {
   return Object.values(item.tasks || {})
     .filter(task => test.value?.userTasks?.[task.taskId]?.taskType === "sart")
     .filter(task => task.sartAnswers && typeof task.sartAnswers === 'object')
+    .filter(
+      (task) =>
+        !selectedTaskId.value ||
+        String(task.taskId) === String(selectedTaskId.value),
+    )
     .map((task) => {
       // Calculate scores for each response
       const answers = task.sartAnswers || {}
